@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' blob: data:; connect-src https://script.google.com https://script.googleusercontent.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="theme-color" content="#1D221C">
+  <title>Tajny Santa</title>
+  <link rel="preload" href="fonts/cormorant-garamond-latin-ext-500-italic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <main class="frame" id="app" aria-live="polite">
+    <p class="brand">Tajny Santa</p>
+
+    <!-- Ładowanie -->
+    <section class="screen" id="screen-loading">
+      <div class="spinner" aria-hidden="true"></div>
+      <p class="muted center">Chwileczkę…</p>
+    </section>
+
+    <!-- A. Wish lista -->
+    <section class="screen" id="screen-form" hidden>
+      <h1>Hej, <em class="name" id="form-name"></em>! Co chcesz dostać?</h1>
+      <p class="muted lead">Wpisz od razu wszystkie swoje życzenia. Po kliknięciu „Wyślij” lista zostanie zamknięta i nie da się już nic dopisać. Gdy wszyscy wyślą listy, losowanie ruszy samo.</p>
+
+      <div class="card">
+        <span class="label">Zasady</span>
+        <ul class="rules">
+          <li>Prezent kosztuje <strong>do 100 zł</strong>.</li>
+          <li>Nikomu nie mów, co jest na Twojej liście życzeń.</li>
+          <li>Nikomu nie mów, kogo wylosujesz, i nie pytaj innych, kogo oni mają.</li>
+          <li>Nie podawaj nikomu swojego linku ani hasła.</li>
+        </ul>
+      </div>
+
+      <form id="wish-form" novalidate autocomplete="off">
+        <div class="card">
+          <label class="label" for="wish-text">Moje życzenia</label>
+          <textarea id="wish-text" rows="8" maxlength="5000" placeholder="Np. ciepły szal w kolorze butelkowej zieleni, książka o grzybach, świeca o zapachu lasu…"></textarea>
+        </div>
+
+        <div class="card">
+          <span class="label" id="links-label">Linki</span>
+          <div id="links" class="links" aria-labelledby="links-label"></div>
+          <button type="button" class="btn btn-ghost" id="add-link">+ Dodaj kolejny link</button>
+        </div>
+
+        <div class="card">
+          <span class="label">Zdjęcia <span class="muted small" id="photo-count">(0 z 6)</span></span>
+          <div class="thumbs" id="thumbs"></div>
+          <label class="btn btn-ghost file-btn" id="photo-btn">
+            + Dodaj zdjęcie
+            <input type="file" id="photo-input" accept="image/*" multiple>
+          </label>
+          <p class="error" id="photo-error" hidden></p>
+        </div>
+
+        <div class="card">
+          <label class="label" for="pass1">Hasło</label>
+          <p class="muted small">Tym hasłem otworzysz swój wynik. Zapisz je, nie da się go odzyskać.</p>
+          <p class="muted small">Najlepiej kilka przypadkowych słów, np. „mech sowa latarnia”. Minimum 8 znaków.</p>
+          <input type="password" id="pass1" autocomplete="new-password" minlength="8">
+          <label class="label" for="pass2">Powtórz hasło</label>
+          <input type="password" id="pass2" autocomplete="new-password" minlength="8">
+        </div>
+
+        <p class="error" id="form-error" role="alert" hidden></p>
+
+        <div class="progress" id="progress" hidden>
+          <div class="progress-bar"><span id="progress-fill"></span></div>
+          <p class="muted small center" id="progress-text"></p>
+        </div>
+
+        <button type="submit" class="btn btn-primary" id="send-btn">Wyślij</button>
+      </form>
+    </section>
+
+    <!-- B. Czekanie -->
+    <section class="screen" id="screen-wait" hidden>
+      <div class="ornament" aria-hidden="true"></div>
+      <h1>Twoja lista jest zapisana.</h1>
+      <p class="lead center">Czekamy na resztę, wynik przyjdzie mailem.</p>
+      <div class="card center">
+        <p class="counter">Gotowe listy: <strong id="ready-count">0</strong> z <span id="ready-total">4</span></p>
+      </div>
+    </section>
+
+    <!-- C. Wynik -->
+    <section class="screen" id="screen-result" hidden>
+      <div id="unlock-box">
+        <div class="ornament" aria-hidden="true"></div>
+        <h1>Losowanie gotowe!</h1>
+        <p class="muted lead center">Wpisz hasło ustawione przy wysyłaniu listy.</p>
+        <form id="unlock-form" class="card" novalidate autocomplete="off">
+          <label class="label" for="unlock-pass">Hasło</label>
+          <input type="password" id="unlock-pass" autocomplete="current-password">
+          <p class="error" id="unlock-error" role="alert" hidden></p>
+          <div class="progress" id="unlock-progress" hidden>
+            <div class="progress-bar indeterminate"><span></span></div>
+            <p class="muted small center">Otwieram wynik…</p>
+          </div>
+          <button type="submit" class="btn btn-primary" id="unlock-btn">Pokaż, kogo mam obdarować</button>
+        </form>
+      </div>
+
+      <div id="reveal" hidden>
+        <p class="muted center small upper">Przygotowujesz prezent dla:</p>
+        <h1 class="reveal-name"><em id="target-name"></em></h1>
+        <p class="secret">Nikomu nie mów, kogo masz!</p>
+
+        <div class="card" id="target-text-card" hidden>
+          <span class="label">Życzenia</span>
+          <p class="wish-text" id="target-text"></p>
+        </div>
+        <div class="card" id="target-links-card" hidden>
+          <span class="label">Linki</span>
+          <ul class="link-list" id="target-links"></ul>
+        </div>
+        <div class="card" id="target-photos-card" hidden>
+          <span class="label">Zdjęcia</span>
+          <div class="thumbs" id="target-photos"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- D. Zły link -->
+    <section class="screen" id="screen-badlink" hidden>
+      <div class="ornament" aria-hidden="true"></div>
+      <h1>Ten link nie działa.</h1>
+      <p class="lead center">Otwórz go jeszcze raz z maila.</p>
+    </section>
+
+    <!-- Błąd połączenia przy wczytywaniu -->
+    <section class="screen" id="screen-neterror" hidden>
+      <h1>Nie udało się połączyć.</h1>
+      <p class="lead center muted">Sprawdź internet i spróbuj ponownie.</p>
+      <button type="button" class="btn btn-primary" id="retry-load">Spróbuj ponownie</button>
+    </section>
+  </main>
+
+  <!-- Okno potwierdzenia -->
+  <div class="modal" id="confirm" hidden role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+    <div class="modal-box">
+      <p class="modal-title" id="confirm-title">Na pewno? Po wysłaniu nic już nie zmienisz.</p>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-ghost" id="confirm-no">Wróć</button>
+        <button type="button" class="btn btn-primary" id="confirm-yes">Tak, wyślij</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Powiększone zdjęcie -->
+  <div class="lightbox" id="lightbox" hidden role="dialog" aria-modal="true" aria-label="Powiększone zdjęcie">
+    <img id="lightbox-img" alt="">
+    <button type="button" class="lightbox-close" id="lightbox-close" aria-label="Zamknij">×</button>
+  </div>
+
+  <script src="lib/nacl-fast.min.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/santa.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

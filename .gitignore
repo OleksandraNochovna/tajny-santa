@@ -1,0 +1,12 @@
+# Prywatne: nie może trafić do publicznego repozytorium
+PROMPT.md
+inspiracja.*
+*.local.*
+.env*
+
+# Śmieci systemowe i narzędziowe
+node_modules/
+.DS_Store
+Thumbs.db
+*.log
+*.tmp
