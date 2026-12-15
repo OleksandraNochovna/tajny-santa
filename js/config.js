@@ -1,5 +1,5 @@
-/* Adres aplikacji Google Apps Script (Wdróż → Zarządzaj wdrożeniami → Adres URL aplikacji internetowej).
- * Ten adres nie jest tajny: bez osobistego tokenu z maila nic się z nim nie zrobi. */
+/* Adres serwera. Strona i serwer działają pod tym samym adresem (program na komputerze + tunel),
+ * więc wystarczy ścieżka względna. */
 window.SANTA_CONFIG = {
-  API_URL: 'WKLEJ_TUTAJ_ADRES_APLIKACJI_APPS_SCRIPT'
+  API_URL: 'api'
 };

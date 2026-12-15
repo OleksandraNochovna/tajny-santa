@@ -1,16 +1,15 @@
 /* Test całej ścieżki w prawdziwej przeglądarce (Chromium + Playwright):
- * prawdziwa strona i szyfrowanie, a zapytania do Apps Script trafiają do makiety serwera.
+ * prawdziwa strona, prawdziwy serwer (serwer/aplikacja.js) i szyfrowanie; maile trafiają do makiety.
  * Uruchom: node tests/e2e-browser.js [folder_ze_zdjęciami_jpg] */
 'use strict';
 const assert = require('assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const http = require('http');
 const { chromium } = require('playwright');
-const { createGas, TEST_CONFIG, ROOT } = require('./gas-mock');
-
-const API = 'https://script.google.com/macros/s/TEST/exec';
+const ROOT = path.resolve(__dirname, '..');
+const { createSanta } = require(path.join(ROOT, 'serwer', 'rdzen.js'));
+const { createApp } = require(path.join(ROOT, 'serwer', 'aplikacja.js'));
 const NAMES = ['Sewa', 'Sasza', 'Lidia', 'Vitalij'];
 const PASS = ['mech sowa latarnia', 'zażółć gęślą jaźń', 'paproć i kłos 🌲', 'Vitalij-2026-zima'];
 const TEXTS = [
@@ -27,28 +26,20 @@ async function step(name, fn) {
   catch (e) { failed++; console.log('  ✗ ' + name + '\n      ' + (e && e.stack || e)); }
 }
 
-function serve() {
-  const types = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.woff2': 'font/woff2', '.svg': 'image/svg+xml' };
-  const srv = http.createServer((req, res) => {
-    const u = decodeURIComponent(new URL(req.url, 'http://x').pathname);
-    let f = path.join(ROOT, u === '/' ? 'index.html' : u);
-    if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); res.end(); return; }
-    res.writeHead(200, { 'Content-Type': types[path.extname(f)] || 'application/octet-stream' });
-    fs.createReadStream(f).pipe(res);
-  });
-  return new Promise((r) => srv.listen(0, () => r(srv)));
-}
-
 (async () => {
   console.log('\nTest w przeglądarce\n');
   const photoDir = process.argv[2];
   const photos = photoDir ? fs.readdirSync(photoDir).filter((f) => /\.jpe?g$/i.test(f)).map((f) => path.join(photoDir, f)) : [];
-  const gas = createGas({ dir: fs.mkdtempSync(path.join(os.tmpdir(), 'santa-e2e-')), config: TEST_CONFIG });
-  gas.ctx.setup();
-  gas.ctx.sendInvites();
-  const tokens = JSON.parse(gas.props().tokens);
-  const srv = await serve();
-  const base = 'http://localhost:' + srv.address().port + '/';
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'santa-e2e-'));
+  const sent = [];
+  const santa = createSanta({ dir, mailer: { send: async (m) => { sent.push(m); } } });
+  santa.setup(NAMES.map((n) => ({ name: n, email: 'test+' + n.toLowerCase() + '@example.com' })));
+  const tokens = santa.load().tokens;
+  const srv = createApp(santa);
+  await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+  const base = 'http://127.0.0.1:' + srv.address().port + '/';
+  await santa.setPageUrl(base);
+  await santa.sendMails('invites');
   const browser = await chromium.launch();
   const headersSeen = [];
 
@@ -58,12 +49,7 @@ function serve() {
     page.errors = [];
     page.on('pageerror', (e) => page.errors.push(String(e)));
     page.on('console', (m) => { if (m.type() === 'error') page.errors.push(m.text()); });
-    await page.route('**/js/config.js', (r) => r.fulfill({ contentType: 'text/javascript', body: "window.SANTA_CONFIG = { API_URL: '" + API + "' };" }));
-    await page.route(API, (r) => {
-      const req = r.request();
-      headersSeen.push({ method: req.method(), ct: req.headers()['content-type'] });
-      r.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: gas.postRaw(req.postData()) });
-    });
+    page.on('request', (req) => { if (req.url().endsWith('/api')) headersSeen.push({ method: req.method(), ct: req.headers()['content-type'] }); });
     await page.goto(base + 'index.html#t=' + tokens[i]);
     return page;
   }
@@ -148,9 +134,9 @@ function serve() {
       assert.deepStrictEqual(p.errors, []);
       await p.context().close();
     }
-    assert.strictEqual(JSON.parse(gas.props().state).stage, 'open');
+    assert.strictEqual(santa.load().stage, 'open');
     if (photos.length) {
-      const f = gas.driveFiles().map((x) => x.data.length).sort((a, b) => b - a)[0];
+      const f = fs.readdirSync(path.join(dir, 'listy')).map((x) => fs.statSync(path.join(dir, 'listy', x)).size).sort((a, b) => b - a)[0];
       console.log('      największa zaszyfrowana lista (6 zdjęć): ' + (f / 1024 / 1024).toFixed(2) + ' MB');
     }
   });
@@ -163,16 +149,18 @@ function serve() {
     await p.context().close();
   });
 
-  await step('Zapytania idą jako POST z Content-Type text/plain (bez preflightu CORS)', () => {
+  await step('Zapytania idą jako POST z Content-Type text/plain na /api', () => {
     assert(headersSeen.length > 0);
     headersSeen.forEach((h) => { assert.strictEqual(h.method, 'POST'); assert.strictEqual(h.ct, 'text/plain;charset=utf-8'); });
+    console.log('      zapytań do /api: ' + headersSeen.length);
   });
 
   await step('4. osoba wysyła listę → losowanie od razu, ekran wyniku, 4 maile', async () => {
     const p = await submitAs(3);
     await p.waitForSelector('#screen-result:not([hidden])', { timeout: 60000 });
-    assert.strictEqual(JSON.parse(gas.props().state).stage, 'drawn');
-    assert.strictEqual(gas.mails().filter((m) => m.subject === 'Tajny Santa: losowanie gotowe!').length, 4);
+    assert.strictEqual(santa.load().stage, 'drawn');
+    await new Promise((r) => setTimeout(r, 300));
+    assert.strictEqual(sent.filter((m) => m.subject === 'Tajny Santa: losowanie gotowe!').length, 4);
     await p.context().close();
   });
 

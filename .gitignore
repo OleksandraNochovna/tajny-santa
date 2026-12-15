@@ -10,3 +10,8 @@ node_modules/
 Thumbs.db
 *.log
 *.tmp
+
+# Dane losowania, ustawienia z adresami i hasłem aplikacji, pobrane narzędzia: tylko na komputerze
+dane/
+ustawienia.json
+narzedzia/

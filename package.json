@@ -1,0 +1,18 @@
+{
+  "name": "tajny-santa",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Rodzinne losowanie prezentów (Tajny Santa) dla 4 osób",
+  "license": "UNLICENSED",
+  "scripts": {
+    "start": "node serwer/start.js",
+    "reset": "node serwer/reset.js",
+    "test": "node tests/run-tests.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "nodemailer": "^10.6.7"
+  }
+}
