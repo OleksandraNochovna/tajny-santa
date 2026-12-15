@@ -15,7 +15,7 @@
 // ===== USTAWIENIA: tu wpisz prawdziwe adresy, ale TYLKO w edytorze Apps Script, nie w repozytorium =====
 var CONFIG = {
   // Adres strony na GitHub Pages (z ukośnikiem na końcu).
-  PAGE_URL: 'https://TWOJ-LOGIN.github.io/tajny-santa/',
+  PAGE_URL: 'https://oleksandranochovna.github.io/tajny-santa/',
   // Dokładnie 4 osoby.
   PEOPLE: [
     { name: 'Sewa',    email: 'sewa@example.com' },
