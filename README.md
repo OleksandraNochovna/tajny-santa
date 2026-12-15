@@ -17,6 +17,15 @@ Wszystko jest darmowe, bez karty i bez własnej domeny.
 
 ---
 
+## Najprościej
+
+1. Zainstaluj Node.js: https://nodejs.org (przycisk LTS).
+2. Pobierz ZIP z tej strony (zielony przycisk Code → Download ZIP) i rozpakuj.
+3. Kliknij dwa razy `URUCHOM-Windows.bat` (Windows) albo `URUCHOM-Mac.command` (Mac: prawy przycisk → Otwórz).
+4. Odpowiedz na pytania. Program sam wyśle wszystkim linki mailem.
+
+Niżej to samo bardziej szczegółowo.
+
 ## Uruchomienie krok po kroku
 
 ### 1. Zainstaluj Node.js (raz)
